@@ -1,5 +1,9 @@
 # Reefglass Run — chart the coral maze before the tide clock
 
+[![make.fun · best-maze-game-20261212-1200](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![rank](https://make.fun/badge/best-maze-game-20261212-1200/nzlafdar/reefglass-run/rank.svg)](https://make.fun/bounty/best-maze-game-20261212-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![reward](https://make.fun/badge/best-maze-game-20261212-1200/nzlafdar/reefglass-run/reward.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+
 An original desktop-browser maze game. You are a little brass-helmet diver in a
 sunlit coral reef: sand channels wind between coral walls, and somewhere in the
 maze a **brass key** waits — placed far from both where you start and the glowing
