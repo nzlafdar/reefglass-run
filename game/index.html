@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reefglass Run — chart the coral maze before the tide clock</title>
+<style>
+  :root{--ink:#07303a;--teal:#0b6e7d;--foam:#eafaf6;--sand:#f6e3b4;--coral:#ff7a59;--gold:#ffc53d}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,'Times New Roman',serif;color:var(--ink);
+    background:linear-gradient(180deg,#bfeef2 0%,#7fd4dc 34%,#2a9db3 72%,#0b6e7d 100%);min-height:100vh}
+  header{display:flex;align-items:center;gap:18px;padding:14px 22px 6px;flex-wrap:wrap}
+  h1{margin:0;font-size:40px;letter-spacing:2px;color:#06303c;text-shadow:0 2px 0 #ffffff88}
+  h1 .run{color:var(--coral)}
+  .tag{font-style:italic;font-size:16px;color:#0a4a58}
+  main{display:flex;gap:18px;padding:10px 22px 22px;align-items:flex-start;flex-wrap:wrap}
+  #boardWrap{background:#fdf6df;border:4px solid #0a4a58;border-radius:18px;padding:10px;
+    box-shadow:0 14px 34px #06303c55}
+  canvas#board{display:block;border-radius:10px}
+  aside{width:320px;background:#fdf6dfee;border:4px solid #0a4a58;border-radius:18px;padding:16px 18px;
+    box-shadow:0 14px 34px #06303c55}
+  .hud{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .stat{background:#eafaf6;border:2px solid #0b6e7d;border-radius:12px;padding:8px 10px;text-align:center}
+  .stat b{display:block;font-size:26px;line-height:1.05}
+  .stat span{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#0a4a58}
+  #objective{font-size:17px;line-height:1.45;margin:6px 0 12px}
+  #objective b{color:#d84e2b}
+  h2{font-size:14px;letter-spacing:3px;text-transform:uppercase;margin:14px 0 6px;color:#0a4a58}
+  canvas#minimap{display:block;background:#07303a;border:2px solid #0b6e7d;border-radius:10px;width:100%}
+  .legend{font-size:14px;line-height:1.7;margin-top:8px}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px;border:1px solid #07303a}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  button{font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer;border:2px solid #0a4a58;
+    border-radius:999px;padding:8px 14px;background:var(--gold);color:#5a3a00}
+  button:hover{background:#ffd166}
+  button.alt{background:#eafaf6;color:#0a4a58}
+  button.on{background:var(--coral);color:#fff}
+  .keys{font-size:13.5px;color:#0a4a58;line-height:1.6;margin-top:12px}
+  kbd{background:#07303a;color:#eafaf6;border-radius:5px;padding:1px 6px;font-family:inherit}
+  #overlay{position:fixed;inset:0;background:#06303c99;display:none;align-items:center;justify-content:center;z-index:5}
+  #overlay.show{display:flex}
+  .card{background:#fdf6df;border:4px solid #0a4a58;border-radius:22px;padding:34px 44px;text-align:center;
+    box-shadow:0 20px 50px #0008;max-width:560px}
+  .card h2{font-size:36px;letter-spacing:1px;text-transform:none;margin:0 0 8px;color:#d84e2b}
+  .card p{font-size:19px;line-height:1.55;margin:6px 0}
+  .card .big{font-size:30px;font-weight:bold}
+</style>
+</head>
+<body>
+<header>
+  <h1>REEFGLASS <span class="run">RUN</span></h1>
+  <div class="tag">Chart the coral maze, lift the brass key, and slip out the shell gate<br>before the tide clock runs long. Your chart fills in as you swim.</div>
+</header>
+<main>
+  <div id="boardWrap"><canvas id="board" width="780" height="600"></canvas></div>
+  <aside>
+    <div class="hud">
+      <div class="stat"><b id="time">0:00.0</b><span>Tide clock</span></div>
+      <div class="stat"><b id="steps">0</b><span>Steps</span></div>
+      <div class="stat"><b id="pearls">0 / 8</b><span>Pearls</span></div>
+      <div class="stat"><b id="charted">0%</b><span>Chart filled</span></div>
+    </div>
+    <p id="objective">Find the <b>brass key</b>, then reach the glowing <b>shell gate</b> at the far reef. Pearls are worth −2s each.</p>
+    <h2>Your chart — fills as you go</h2>
+    <canvas id="minimap" width="280" height="216"></canvas>
+    <div class="legend">
+      <span class="dot" style="background:#ff7a59"></span>You, the little diver<br>
+      <span class="dot" style="background:#ffc53d"></span>Brass key &nbsp;·&nbsp;
+      <span class="dot" style="background:#7CFC9A"></span>Shell gate (exit)<br>
+      <span class="dot" style="background:#ffffff"></span>Pearl (−2 seconds)
+    </div>
+    <h2>Reef</h2>
+    <div class="btns" id="levels">
+      <button data-level="0" class="on">1 · Shallows</button>
+      <button data-level="1" class="alt">2 · Kelp Deep</button>
+      <button data-level="2" class="alt">3 · The Glass Reef</button>
+    </div>
+    <div class="btns">
+      <button id="restart">↻ New maze</button>
+      <button id="hint" class="alt">Hint (+10s)</button>
+      <button id="pause" class="alt">Pause</button>
+      <button id="sound" class="alt">Sound: on</button>
+    </div>
+    <p class="keys">Swim with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys —
+      or <b>click any sand channel</b> and the diver swims there.
+      <kbd>P</kbd> pause · <kbd>R</kbd> new maze · <kbd>H</kbd> hint.</p>
+    <p class="keys" id="best"></p>
+  </aside>
+</main>
+<div id="overlay"><div class="card">
+  <h2>Out through the shell gate!</h2>
+  <p class="big" id="winTime"></p>
+  <p id="winDetail"></p>
+  <div class="btns" style="justify-content:center">
+    <button id="next">Next reef →</button>
+    <button id="again" class="alt">Swim it again</button>
+  </div>
+</div></div>
+
+<script>
+'use strict';
+// ---------- seeded RNG (same seed = same reef) ----------
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hashSeed(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+
+// ---------- maze generation: recursive backtracker + a few loops ----------
+const LEVELS=[
+  {name:'Shallows',      cols:19, rows:15, pearls:8},
+  {name:'Kelp Deep',     cols:25, rows:19, pearls:12},
+  {name:'The Glass Reef',cols:31, rows:23, pearls:16},
+];
+function genMaze(cols,rows,rng){
+  // cells: walls bitmask N=1 E=2 S=4 W=8
+  const cells=new Array(cols*rows).fill(15), seen=new Uint8Array(cols*rows);
+  const stack=[0]; seen[0]=1;
+  const D=[[0,-1,1,4],[1,0,2,8],[0,1,4,1],[-1,0,8,2]];
+  while(stack.length){
+    const cur=stack[stack.length-1], x=cur%cols, y=(cur/cols)|0;
+    const opts=D.filter(([dx,dy])=>{const nx=x+dx,ny=y+dy;
+      return nx>=0&&ny>=0&&nx<cols&&ny<rows&&!seen[ny*cols+nx]});
+    if(!opts.length){stack.pop();continue}
+    const [dx,dy,bit,opp]=opts[(rng()*opts.length)|0];
+    const nxt=(y+dy)*cols+(x+dx);
+    cells[cur]&=~bit; cells[nxt]&=~opp; seen[nxt]=1; stack.push(nxt);
+  }
+  // knock out a few extra walls so there are loops to outsmart the clock with
+  const loops=(cols*rows/14)|0;
+  for(let i=0;i<loops;i++){
+    const x=1+((rng()*(cols-2))|0), y=1+((rng()*(rows-2))|0), c=y*cols+x;
+    if(rng()<0.5){cells[c]&=~2;cells[c+1]&=~8}else{cells[c]&=~4;cells[c+cols]&=~1}
+  }
+  return cells;
+}
+function bfs(cells,cols,rows,from){
+  const dist=new Int32Array(cols*rows).fill(-1), prev=new Int32Array(cols*rows).fill(-1);
+  const q=[from]; dist[from]=0;
+  const D=[[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]];
+  while(q.length){
+    const cur=q.shift(), x=cur%cols, y=(cur/cols)|0;
+    for(const [dx,dy,bit] of D){
+      if(cells[cur]&bit) continue;
+      const nx=x+dx, ny=y+dy;
+      if(nx<0||ny<0||nx>=cols||ny>=rows) continue;
+      const n=ny*cols+nx;
+      if(dist[n]<0){dist[n]=dist[cur]+1;prev[n]=cur;q.push(n)}
+    }
+  }
+  return {dist,prev};
+}
+function pathTo(prev,to){const p=[];let c=to;while(c>=0){p.push(c);c=prev[c]}return p.reverse()}
+
+// ---------- state ----------
+const $=id=>document.getElementById(id);
+const board=$('board'), bctx=board.getContext('2d');
+const mini=$('minimap'), mctx=mini.getContext('2d');
+const params=new URLSearchParams(location.search);
+let level=0, seedWord=params.get('seed')||'reefglass';
+let cells,cols,rows,player,px,py,tx,ty,keyCell,exitCell,pearls,explored;
+let steps=0,pearlsGot=0,hasKey=false,startedAt=null,elapsed=0,penalty=0,paused=false,won=false;
+let swimPath=[],hintUntil=0,hintPath=null,soundOn=true,audio=null,particles=[];
+
+function newGame(lv,seed){
+  level=lv; seedWord=seed;
+  const L=LEVELS[lv]; cols=L.cols; rows=L.rows;
+  const rng=mulberry32(hashSeed(seedWord+'-'+lv));
+  cells=genMaze(cols,rows,rng);
+  player=0; px=0.5; py=0.5; tx=0; ty=0;
+  const {dist}=bfs(cells,cols,rows,0);
+  // exit = farthest cell; key = far from both start and exit (a real detour)
+  exitCell=dist.indexOf(Math.max(...dist));
+  const fromExit=bfs(cells,cols,rows,exitCell).dist;
+  let best=-1; keyCell=1;
+  for(let i=0;i<dist.length;i++){const s=Math.min(dist[i],fromExit[i]);
+    if(i!==exitCell&&s>best){best=s;keyCell=i}}
+  // pearls scattered on far-ish cells
+  const cand=[]; for(let i=0;i<dist.length;i++)
+    if(dist[i]>6&&i!==exitCell&&i!==keyCell) cand.push(i);
+  pearls=new Set();
+  while(pearls.size<Math.min(L.pearls,cand.length))
+    pearls.add(cand[(rng()*cand.length)|0]);
+  explored=new Uint8Array(cols*rows);
+  steps=0; pearlsGot=0; hasKey=false; startedAt=null; elapsed=0; penalty=0;
+  paused=false; won=false; swimPath=[]; hintPath=null; particles=[];
+  $('overlay').classList.remove('show');
+  document.querySelectorAll('#levels button').forEach((b,i)=>{
+    b.className=i===lv?'on':'alt'});
+  explore(); updateHud(); showBest();
+}
+function explore(){
+  const x=Math.round(px-0.5), y=Math.round(py-0.5);
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const nx=x+dx,ny=y+dy;
+    if(nx>=0&&ny>=0&&nx<cols&&ny<rows&&Math.abs(dx)+Math.abs(dy)<=3)
+      explored[ny*cols+nx]=1;
+  }
+}
+function fmt(s){const m=(s/60)|0,ss=s-m*60;return m+':'+(ss<10?'0':'')+ss.toFixed(1)}
+function clock(){return elapsed+penalty}
+function updateHud(){
+  $('time').textContent=fmt(clock());
+  $('steps').textContent=steps;
+  $('pearls').textContent=pearlsGot+' / '+(pearls?pearls.size+pearlsGot:0);
+  let n=0; for(const e of explored) n+=e;
+  $('charted').textContent=Math.round(100*n/(cols*rows))+'%';
+  $('objective').innerHTML = hasKey
+    ? 'Key in hand — swim for the glowing <b>shell gate</b>!'
+    : 'Find the <b>brass key</b>, then reach the glowing <b>shell gate</b> at the far reef. Pearls are worth −2s each.';
+}
+function showBest(){
+  const b=localStorage.getItem('reefglass-best-'+level);
+  $('best').textContent=b?('Best on '+LEVELS[level].name+': '+fmt(+b)):'No finished run on this reef yet — set the mark.';
+}
+function beep(f,d=0.12,type='sine',g=0.08){
+  if(!soundOn) return;
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audio.createOscillator(),gn=audio.createGain();
+    o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(g,audio.currentTime);
+    gn.gain.exponentialRampToValueAtTime(0.001,audio.currentTime+d);
+    o.connect(gn).connect(audio.destination);o.start();o.stop(audio.currentTime+d);
+  }catch(e){}
+}
+function burst(cx,cy,color){
+  for(let i=0;i<22;i++)particles.push({x:cx,y:cy,
+    vx:(Math.random()-0.5)*3.4,vy:(Math.random()-0.7)*3.4,life:1,color});
+}
+function arrive(cell){
+  steps++;
+  if(pearls.has(cell)){pearls.delete(cell);pearlsGot++;penalty-=2;
+    beep(1180,0.16,'sine',0.09);burst(cell%cols+0.5,((cell/cols)|0)+0.5,'#ffffff');}
+  if(cell===keyCell&&!hasKey){hasKey=true;beep(660,0.14);setTimeout(()=>beep(990,0.2),110);
+    burst(cell%cols+0.5,((cell/cols)|0)+0.5,'#ffc53d');}
+  if(cell===exitCell){
+    if(hasKey){win()}
+    else{beep(196,0.22,'triangle',0.1);
+      $('objective').innerHTML='The shell gate is <b>locked</b> — it needs the <b>brass key</b> first.';}
+  }
+  explore(); updateHud();
+}
+function win(){
+  won=true; beep(784,0.18); setTimeout(()=>beep(1047,0.3),150);
+  burst(exitCell%cols+0.5,((exitCell/cols)|0)+0.5,'#7CFC9A');
+  const t=clock(), prev=localStorage.getItem('reefglass-best-'+level);
+  if(!prev||t<+prev) localStorage.setItem('reefglass-best-'+level,t);
+  $('winTime').textContent=fmt(t)+' · '+steps+' steps';
+  let n=0; for(const e of explored) n+=e;
+  $('winDetail').textContent=LEVELS[level].name+' charted '+Math.round(100*n/(cols*rows))+
+    '%, '+pearlsGot+' pearls lifted'+(penalty?(' ('+(penalty>0?'+':'')+penalty+'s of hints & pearls)'):'')+
+    ((!prev||t<+prev)?'. A new best for this reef!':'. Best here: '+fmt(+prev)+'.');
+  setTimeout(()=>$('overlay').classList.add('show'),450);
+  showBest();
+}
+function tryMove(dx,dy){
+  if(won||paused) return;
+  const x=tx,y=ty,bit=dy<0?1:dx>0?2:dy>0?4:8;
+  if(cells[y*cols+x]&bit){beep(160,0.07,'triangle',0.05);return}
+  tx+=dx; ty+=dy; swimPath=[];
+  if(!startedAt) startedAt=performance.now();
+}
+board.addEventListener('click',e=>{
+  if(won||paused) return;
+  const r=board.getBoundingClientRect();
+  const cw=board.width/cols, ch=board.height/rows;
+  const cx=Math.floor((e.clientX-r.left)/cw), cy=Math.floor((e.clientY-r.top)/ch);
+  if(cx<0||cy<0||cx>=cols||cy>=rows) return;
+  const {prev}=bfs(cells,cols,rows,ty*cols+tx);
+  const p=pathTo(prev,cy*cols+cx);
+  if(p.length>1){swimPath=p.slice(1);if(!startedAt)startedAt=performance.now();beep(880,0.06,'sine',0.04)}
+});
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='arrowup'||k==='w'){tryMove(0,-1);e.preventDefault()}
+  else if(k==='arrowright'||k==='d'){tryMove(1,0);e.preventDefault()}
+  else if(k==='arrowdown'||k==='s'){tryMove(0,1);e.preventDefault()}
+  else if(k==='arrowleft'||k==='a'){tryMove(-1,0);e.preventDefault()}
+  else if(k==='p') togglePause();
+  else if(k==='r') newGame(level,'reef-'+Date.now());
+  else if(k==='h') hint();
+});
+function hint(){
+  if(won||paused) return;
+  const target=hasKey?exitCell:keyCell;
+  hintPath=pathTo(bfs(cells,cols,rows,ty*cols+tx).prev,target);
+  hintUntil=performance.now()+2600; penalty+=10; beep(520,0.12,'triangle',0.07); updateHud();
+}
+function togglePause(){
+  if(won) return;
+  paused=!paused;
+  $('pause').textContent=paused?'Resume':'Pause';
+  if(paused&&startedAt){elapsed+=(performance.now()-startedAt)/1000;startedAt=null}
+  else if(!paused&&steps>0){startedAt=performance.now()}
+}
+document.querySelectorAll('#levels button').forEach(b=>
+  b.addEventListener('click',()=>newGame(+b.dataset.level,seedWord)));
+$('restart').addEventListener('click',()=>newGame(level,'reef-'+Date.now()));
+$('hint').addEventListener('click',hint);
+$('pause').addEventListener('click',togglePause);
+$('sound').addEventListener('click',()=>{soundOn=!soundOn;
+  $('sound').textContent='Sound: '+(soundOn?'on':'off')});
+$('next').addEventListener('click',()=>newGame(Math.min(2,level+1),seedWord));
+$('again').addEventListener('click',()=>newGame(level,seedWord));
+
+// ---------- drawing ----------
+function draw(now){
+  const W=board.width,H=board.height,cw=W/cols,ch=H/rows;
+  // water
+  const g=bctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#a8e6ea');g.addColorStop(0.55,'#4fb6c6');g.addColorStop(1,'#177e94');
+  bctx.fillStyle=g;bctx.fillRect(0,0,W,H);
+  // sun rays
+  bctx.save();bctx.globalAlpha=0.10;bctx.fillStyle='#fffbe8';
+  for(let i=0;i<5;i++){const x=((now/90+i*190)%(W+240))-120;
+    bctx.beginPath();bctx.moveTo(x,0);bctx.lineTo(x+70,0);bctx.lineTo(x-40,H);bctx.lineTo(x-110,H);bctx.fill()}
+  bctx.restore();
+  const cellXY=i=>[ (i%cols)*cw, ((i/cols)|0)*ch ];
+  // sand channels (explored brighter — the chart filling in, on the board too)
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const i=y*cols+x;
+    bctx.fillStyle=explored[i]?'#f6e3b4':'#cfe3d8';
+    bctx.globalAlpha=explored[i]?0.96:0.55;
+    bctx.fillRect(x*cw+1,y*ch+1,cw-2,ch-2);
+  }
+  bctx.globalAlpha=1;
+  // hint path
+  if(hintPath&&now<hintUntil){
+    bctx.strokeStyle='#d84e2b';bctx.lineWidth=4;bctx.setLineDash([8,7]);
+    bctx.beginPath();
+    hintPath.forEach((c,i)=>{const X=(c%cols+0.5)*cw,Y=(((c/cols)|0)+0.5)*ch;
+      i?bctx.lineTo(X,Y):bctx.moveTo(X,Y)});
+    bctx.stroke();bctx.setLineDash([]);
+  }
+  // pearls
+  for(const p of pearls){
+    const X=(p%cols+0.5)*cw,Y=(((p/cols)|0)+0.5)*ch,r=Math.min(cw,ch)*0.20;
+    const rg=bctx.createRadialGradient(X-r/3,Y-r/3,1,X,Y,r);
+    rg.addColorStop(0,'#ffffff');rg.addColorStop(1,'#c9b8d9');
+    bctx.fillStyle=rg;bctx.beginPath();bctx.arc(X,Y,r,0,7);bctx.fill();
+    bctx.strokeStyle='#8a7aa8';bctx.lineWidth=1.4;bctx.stroke();
+  }
+  // brass key
+  if(!hasKey){
+    const X=(keyCell%cols+0.5)*cw,Y=(((keyCell/cols)|0)+0.5)*ch,s=Math.min(cw,ch);
+    const bob=Math.sin(now/300)*2;
+    bctx.save();bctx.translate(X,Y+bob);bctx.rotate(-0.6);
+    bctx.strokeStyle='#b8860b';bctx.lineWidth=s*0.13;bctx.lineCap='round';
+    bctx.beginPath();bctx.arc(-s*0.16,0,s*0.17,0,7);bctx.stroke();
+    bctx.beginPath();bctx.moveTo(0,0);bctx.lineTo(s*0.34,0);bctx.stroke();
+    bctx.beginPath();bctx.moveTo(s*0.24,0);bctx.lineTo(s*0.24,s*0.16);
+    bctx.moveTo(s*0.34,0);bctx.lineTo(s*0.34,s*0.20);bctx.stroke();
+    bctx.restore();
+    bctx.fillStyle='#7a5200';bctx.font='bold '+Math.max(11,s*0.34)+'px Georgia';
+    bctx.textAlign='center';bctx.fillText('KEY',X,Y+s*0.52);
+  }
+  // shell gate (exit) with beacon
+  {
+    const X=(exitCell%cols+0.5)*cw,Y=(((exitCell/cols)|0)+0.5)*ch,s=Math.min(cw,ch);
+    const pulse=0.5+0.5*Math.sin(now/260);
+    const rg=bctx.createRadialGradient(X,Y,2,X,Y,s*(1.1+pulse*0.5));
+    rg.addColorStop(0,hasKey?'#7CFC9Acc':'#ffe9a8cc');rg.addColorStop(1,'#7CFC9A00');
+    bctx.fillStyle=rg;bctx.beginPath();bctx.arc(X,Y,s*(1.1+pulse*0.5),0,7);bctx.fill();
+    bctx.fillStyle=hasKey?'#1d9e57':'#c98a1b';
+    bctx.beginPath();bctx.arc(X,Y+s*0.28,s*0.34,Math.PI,0);bctx.closePath();bctx.fill();
+    bctx.strokeStyle='#07303a';bctx.lineWidth=2;
+    for(let a=-2;a<=2;a++){bctx.beginPath();bctx.moveTo(X,Y+s*0.28);
+      bctx.lineTo(X+Math.sin(a*0.5)*s*0.34,Y+s*0.28-Math.cos(a*0.5)*s*0.34);bctx.stroke()}
+    bctx.font='bold '+Math.max(11,s*0.36)+'px Georgia';bctx.textAlign='center';
+    const label=hasKey?'EXIT ✓':'EXIT — LOCKED',lw=bctx.measureText(label).width+14;
+    bctx.fillStyle='#fdf6df';bctx.strokeStyle='#07303a';bctx.lineWidth=1.6;
+    bctx.beginPath();bctx.roundRect(X-lw/2,Y-s*0.78,lw,s*0.44,7);bctx.fill();bctx.stroke();
+    bctx.fillStyle='#07303a';bctx.fillText(label,X,Y-s*0.44);
+  }
+  // coral walls
+  bctx.lineCap='round';
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const c=cells[y*cols+x],X=x*cw,Y=y*ch;
+    bctx.strokeStyle=explored[y*cols+x]?'#e2603f':'#7d9b96';
+    bctx.lineWidth=Math.max(4,Math.min(cw,ch)*0.20);
+    bctx.beginPath();
+    if(c&1){bctx.moveTo(X,Y);bctx.lineTo(X+cw,Y)}
+    if(c&2){bctx.moveTo(X+cw,Y);bctx.lineTo(X+cw,Y+ch)}
+    if(c&4){bctx.moveTo(X,Y+ch);bctx.lineTo(X+cw,Y+ch)}
+    if(c&8){bctx.moveTo(X,Y);bctx.lineTo(X,Y+ch)}
+    bctx.stroke();
+  }
+  // coral knobs on wall corners
+  bctx.fillStyle='#ff8c66';
+  for(let y=0;y<=rows;y++)for(let x=0;x<=cols;x++){
+    if((x*7+y*13)%5===0){bctx.beginPath();
+      bctx.arc(x*cw,y*ch,Math.min(cw,ch)*0.10,0,7);bctx.fill()}
+  }
+  // particles
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){
+    p.x+=p.vx*0.03;p.y+=p.vy*0.03;p.vy-=0.02;p.life-=0.025;
+    bctx.globalAlpha=Math.max(0,p.life);bctx.fillStyle=p.color;
+    bctx.beginPath();bctx.arc(p.x*cw,p.y*ch,4,0,7);bctx.fill();
+  }
+  bctx.globalAlpha=1;
+  // the little diver
+  {
+    const X=px*cw,Y=py*ch,s=Math.min(cw,ch),bob=Math.sin(now/240)*1.6;
+    bctx.fillStyle='#00000033';bctx.beginPath();
+    bctx.ellipse(X,Y+s*0.34,s*0.30,s*0.12,0,0,7);bctx.fill();
+    bctx.fillStyle='#ff7a59';bctx.beginPath();bctx.arc(X,Y+bob,s*0.30,0,7);bctx.fill();
+    bctx.fillStyle='#ffd9a0';bctx.beginPath();bctx.arc(X,Y+bob-s*0.05,s*0.20,0,7);bctx.fill();
+    bctx.strokeStyle='#b8860b';bctx.lineWidth=s*0.09;
+    bctx.beginPath();bctx.arc(X,Y+bob-s*0.05,s*0.24,0,7);bctx.stroke();
+    bctx.fillStyle='#07303a';
+    bctx.beginPath();bctx.arc(X-s*0.07,Y+bob-s*0.08,s*0.035,0,7);bctx.fill();
+    bctx.beginPath();bctx.arc(X+s*0.07,Y+bob-s*0.08,s*0.035,0,7);bctx.fill();
+    bctx.strokeStyle='#07303a';bctx.lineWidth=2;
+    bctx.beginPath();bctx.arc(X,Y+bob+s*0.02,s*0.09,0.15*Math.PI,0.85*Math.PI);bctx.stroke();
+    if(hasKey){bctx.fillStyle='#ffc53d';bctx.font='bold '+s*0.4+'px Georgia';
+      bctx.textAlign='center';bctx.fillText('🗝',X+s*0.34,Y+bob-s*0.2)}
+  }
+  if(paused){
+    bctx.fillStyle='#06303c88';bctx.fillRect(0,0,W,H);
+    bctx.fillStyle='#eafaf6';bctx.font='bold 44px Georgia';bctx.textAlign='center';
+    bctx.fillText('Paused — the tide waits',W/2,H/2);
+  }
+  drawMinimap(now);
+}
+function drawMinimap(now){
+  const W=mini.width,H=mini.height,cw=W/cols,ch=H/rows;
+  mctx.fillStyle='#07303a';mctx.fillRect(0,0,W,H);
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const i=y*cols+x;
+    if(!explored[i]) continue;
+    mctx.fillStyle='#f6e3b4';mctx.fillRect(x*cw,y*ch,cw,ch);
+    mctx.strokeStyle='#e2603f';mctx.lineWidth=1.6;mctx.beginPath();
+    const c=cells[i];
+    if(c&1){mctx.moveTo(x*cw,y*ch);mctx.lineTo((x+1)*cw,y*ch)}
+    if(c&2){mctx.moveTo((x+1)*cw,y*ch);mctx.lineTo((x+1)*cw,(y+1)*ch)}
+    if(c&4){mctx.moveTo(x*cw,(y+1)*ch);mctx.lineTo((x+1)*cw,(y+1)*ch)}
+    if(c&8){mctx.moveTo(x*cw,y*ch);mctx.lineTo(x*cw,(y+1)*ch)}
+    mctx.stroke();
+  }
+  const dot=(cell,color,r)=>{mctx.fillStyle=color;mctx.beginPath();
+    mctx.arc((cell%cols+0.5)*cw,(((cell/cols)|0)+0.5)*ch,r,0,7);mctx.fill()};
+  if(explored[exitCell]) dot(exitCell,'#1d9e57',5);
+  if(!hasKey&&explored[keyCell]) dot(keyCell,'#ffc53d',4.5);
+  mctx.fillStyle='#ff7a59';mctx.strokeStyle='#fff';mctx.lineWidth=1.6;
+  mctx.beginPath();mctx.arc(px*cw,py*ch,5,0,7);mctx.fill();mctx.stroke();
+}
+
+// ---------- main loop: smooth swimming between cells ----------
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(startedAt&&!paused&&!won){elapsed+=(now-startedAt)/1000;startedAt=now;$('time').textContent=fmt(clock())}
+  if(!paused&&!won){
+    if(swimPath.length&&Math.abs(px-(tx+0.5))<0.02&&Math.abs(py-(ty+0.5))<0.02){
+      const nxt=swimPath.shift(); tx=nxt%cols; ty=(nxt/cols)|0;
+    }
+    const gx=tx+0.5, gy=ty+0.5, sp=7.5*dt;
+    const dx=gx-px, dy=gy-py, d=Math.hypot(dx,dy);
+    if(d>0.001){
+      const m=Math.min(sp,d); px+=dx/d*m; py+=dy/d*m;
+      if(d-m<0.02&&(player!==ty*cols+tx)){player=ty*cols+tx;arrive(player)}
+    }
+  }
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+// ---------- screenshot staging (?shot=1..4): real game states, posed ----------
+function stage(shot){
+  newGame(shot>=3?1:0,'reefglass');
+  if(shot===1){ // start: chart barely begun
+    elapsed=0; steps=0;
+  }else if(shot===2){ // mid-run: swum the key route, chart half filled
+    const p=pathTo(bfs(cells,cols,rows,0).prev,keyCell);
+    const cut=Math.floor(p.length*0.72);
+    for(const c of p.slice(0,cut)){tx=c%cols;ty=(c/cols)|0;px=tx+0.5;py=ty+0.5;player=c;explore();
+      if(pearls.has(c)){pearls.delete(c);pearlsGot++}}
+    steps=cut; elapsed=47.3; penalty=-2*pearlsGot;
+  }else if(shot===3){ // key in hand, closing on the gate, hint showing
+    hasKey=true;
+    const p=pathTo(bfs(cells,cols,rows,0).prev,keyCell)
+      .concat(pathTo(bfs(cells,cols,rows,keyCell).prev,exitCell).slice(1));
+    const cut=Math.floor(p.length*0.82);
+    for(const c of p.slice(0,cut)){tx=c%cols;ty=(c/cols)|0;px=tx+0.5;py=ty+0.5;player=c;explore();
+      if(pearls.has(c)){pearls.delete(c);pearlsGot++}}
+    steps=cut; elapsed=96.8; penalty=10-2*pearlsGot;
+    hintPath=pathTo(bfs(cells,cols,rows,player).prev,exitCell);
+    hintUntil=performance.now()+60000;
+  }else if(shot===4){ // finished run, win card up
+    hasKey=true;
+    const p=pathTo(bfs(cells,cols,rows,0).prev,keyCell)
+      .concat(pathTo(bfs(cells,cols,rows,keyCell).prev,exitCell).slice(1));
+    for(const c of p){tx=c%cols;ty=(c/cols)|0;px=tx+0.5;py=ty+0.5;player=c;explore();
+      if(pearls.has(c)){pearls.delete(c);pearlsGot++}}
+    steps=p.length; elapsed=118.4; penalty=-2*pearlsGot; won=true;
+    $('winTime').textContent=fmt(clock())+' · '+steps+' steps';
+    let n=0; for(const e of explored) n+=e;
+    $('winDetail').textContent=LEVELS[level].name+' charted '+Math.round(100*n/(cols*rows))+
+      '%, '+pearlsGot+' pearls lifted. A new best for this reef!';
+    $('overlay').classList.add('show');
+  }
+  updateHud();
+}
+const shot=+params.get('shot');
+if(shot>=1&&shot<=4) stage(shot); else newGame(0,seedWord);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
